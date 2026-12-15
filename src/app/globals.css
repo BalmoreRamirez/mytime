@@ -296,3 +296,7 @@ body{font-size:15px}
 }
 .check-button.is-checked{background:#54854d;border-color:#54854d}
 @media(max-width:560px){.auth-shell{padding:16px}.auth-card{padding:25px 21px}.auth-brand{margin-bottom:28px}.auth-card h1{font-size:29px}.page-footer{gap:8px;flex-wrap:wrap}.page-footer .sync-status,.page-footer .sync-error{order:3;width:100%}.page-footer span:last-child{margin-left:auto}}
+.week-day.is-selected>span{color:#466947;font-weight:700}
+.week-day b.week-selected{background:#466947;color:#fff;font-weight:700;outline:2px solid #466947;outline-offset:2px}
+[data-theme="dark"] .week-day.is-selected>span{color:#d4e8c9}
+[data-theme="dark"] .week-day b.week-selected{background:#c4dfb7;color:#253b27;outline-color:#a3c08e}
