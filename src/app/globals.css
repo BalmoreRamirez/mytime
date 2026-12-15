@@ -126,6 +126,65 @@
 .goal-actions button:last-child{border-color:#e9b9b1;background:#f6d9d4;color:#a43e34;font-size:19px}
 .goal-actions button:hover{background:#c7e1bc;color:#245c2b}
 .goal-actions button:last-child:hover{background:#efc2bb;color:#8f2e27}
+.avatar{background:#d8ead2;color:#315f37;border:1px solid #b9d5b1}
+.icon-button{border:1px solid #ead9a8}
+.date-controls button:not(.today-button){box-shadow:0 1px 3px #3b5f3514}
+.summary-flower{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#e5efcf;color:#587c39;font-size:25px}
+.rail-dot{width:16px;height:16px;border:2px solid #83a66e;background:#f4f8ee;color:white;font-size:9px;font-weight:700}
+.rail-dot.checked{background:#4c8044;border-color:#4c8044}
+.rail-line{background:#c9dabc}
+.check-button{width:22px;height:22px;border-color:#739761;background:#f2f7ed;color:white;font-size:12px;font-weight:700}
+.check-button.is-checked{background:#4c8044;border-color:#4c8044}
+.goal-check{width:19px;height:19px;flex-basis:19px;border-color:#739761;background:#f2f7ed;font-size:10px;font-weight:700}
+.goal-check.is-done{background:#4c8044;border-color:#4c8044}
+.profile button{width:28px;height:28px;border-radius:7px;background:#f7e4df;color:#a54136;font-size:18px;cursor:pointer}
+.profile button:hover{background:#edcbc4;color:#8e3028}
+.mobile-menu-toggle{border-color:#c8d9bf;background:#edf4e8}
+.mobile-menu-toggle span{background:#3f7543}
+.focus-icon{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:#f0e7c8;color:#806a2c;font-size:18px}
+.note-sparkle{width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:#ece8c8;color:#82752c;font-size:16px}
+.card-title button{width:28px;height:28px;border-radius:7px;background:#edf3e8;color:#4b7544;font-weight:700}
+.all-goals span{width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:#dcebd3;color:#356b35;font-size:17px}
+.goal-link-tag{background:#dcebd3;color:#356b35;opacity:1}
+.selected-goal-status.done{color:#3d783b}
+.modal-close{border:1px solid #e4c7c2;background:#f8e5e1;color:#963e36;font-weight:700}
+.modal-close:hover{background:#efceca;color:#7f2d28}
+.goal-actions button{width:30px;height:30px;border:1px solid #82ad72;background:#cde4c2;color:#225f2b;font-size:20px;box-shadow:0 2px 5px #314a2a30}
+.goal-actions button:last-child{border-color:#df8e83;background:#f2c2ba;color:#8d2d23;font-size:21px}
+.goal-actions button:hover{background:#b8d9a9;color:#194e21}
+.goal-actions button:last-child:hover{background:#eaa89e;color:#792019}
+.goal-check{border:2px solid #5f874e;background:#eaf3e3}
+.goal-check.is-done{background:#3f783c;border-color:#3f783c}
+.week-day b.week-done,.weekly-legend i.status-done{background:#d9e9d0;border-color:#c5ddb8;color:#356c35;font-weight:700}
+.rest-note>span:first-child{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#e9e2b8;color:#776b25;font-weight:700}
+.agenda-date-picker{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.week-day{width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.week-day:focus-visible{outline:2px solid #587f48;outline-offset:3px;border-radius:7px}
+.agenda-empty{margin:14px 0 18px 75px;padding:18px;border:1px dashed #cbd9c1;border-radius:9px;background:#f8faf5;text-align:center}
+.agenda-empty p{margin:0 0 12px;color:#64725d;font-size:12px}
+.agenda-empty button{min-height:34px;padding:0 12px}
+.planner-window{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 13px}
+.planner-window label{display:grid;gap:7px;color:#555e51;font-size:10px;font-weight:700}
+.planner-window input{height:39px;border:1px solid #e4e8df;border-radius:7px;background:#fff;padding:0 11px;font:12px Arial;color:#384136}
+.planner-generate{min-height:35px;padding:0 12px;cursor:pointer}
+.planner-results{margin-top:15px;padding:13px;border:1px solid #dce7d5;border-radius:8px;background:#f5f8f1;color:#46533f;font-size:11px;line-height:1.5}
+.planner-results ul{display:grid;gap:7px;margin:9px 0 0;padding-left:18px}
+.planner-results li span{font-weight:700;color:#416b3c}
+.planner-results p{margin:0}
+.planner-results .planner-unscheduled{margin-top:10px;color:#8c5634}
+.planner-reschedule{margin-top:14px;padding:13px;border:1px solid #e7dcc1;border-radius:8px;background:#fcfaf3;color:#5d5235;font-size:11px}
+.planner-reschedule-intro{margin:6px 0 0;color:#746b54;line-height:1.5}
+.planner-reschedule-list{display:grid;gap:8px;margin:10px 0}
+.planner-reschedule-item{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;align-items:center;padding:9px 10px;border:1px solid #eee6d4;border-radius:7px;background:#fffdf8}
+.planner-reschedule-item label{display:grid;grid-template-columns:minmax(0,1fr) 145px;gap:9px;align-items:center;color:#555e51;font-size:11px;font-weight:700}
+.planner-reschedule-item input{width:100%;height:36px;border:1px solid #e4e8df;border-radius:7px;background:#fff;padding:0 9px;font:12px Arial;color:#384136}
+.planner-reschedule-item small{color:#416b3c;text-align:left;line-height:1.4}
+.planner-reschedule-item .planner-item-issue{color:#8c5634}
+.planner-reschedule>.planner-generate{margin-top:2px}
+.planner-modal{max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain}
+.modal-backdrop{z-index:30}
+.modal-actions .primary-button:disabled{border-color:#bbc7b4;background:#bbc7b4;cursor:not-allowed}
+@media(max-width:560px){.agenda-empty{margin-left:0}.planner-window{gap:8px}.planner-modal{max-height:calc(100dvh - 24px);overflow-y:auto}.planner-reschedule-item{gap:5px}.planner-reschedule-item label{grid-template-columns:1fr}}
 .goal-check{border:2px solid #9ab386;color:white}
 .goal-check.is-done{background:#54854d;border-color:#54854d}
 .check-button{border:2px solid #9ab386;color:white}
