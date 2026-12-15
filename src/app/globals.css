@@ -109,4 +109,25 @@
 .page-footer .sync-status,.page-footer .sync-error{font-size:9px;letter-spacing:0}
 .page-footer .sync-status{color:#7b8a72}
 .page-footer .sync-error{color:#a34e45}
+.task-icon,.goal-icon{font-weight:700;border:1px solid currentColor;box-shadow:0 2px 5px #29382212}
+.task-icon.lime,.goal-icon.lime{background:#dcebcf;color:#356b35}
+.task-icon.violet,.goal-icon.violet{background:#eadff8;color:#67449a}
+.task-icon.blue,.goal-icon.blue{background:#dcecf6;color:#316f95}
+.task-icon.peach,.goal-icon.peach{background:#fde4d2;color:#a05129}
+.task-icon.yellow,.goal-icon.yellow{background:#f7e9b9;color:#806514}
+.task-icon.pink,.goal-icon.pink{background:#f4dfe9;color:#964c68}
+.nav-link>span{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:8px;background:#e2ecd9;color:#3e7043;font-weight:700}
+.nav-link:nth-child(2)>span{background:#ece2f7;color:#704d9b}
+.nav-link:nth-child(3)>span{background:#dfeef5;color:#3c7695}
+.icon-button{width:32px;height:32px;border-radius:9px;background:#f8edce;color:#92711e;cursor:pointer}
+.date-controls button:not(.today-button){background:#edf4e9;border-color:#dce8d5;color:#456f43;font-weight:700}
+.date-controls .calendar-button{background:#e7eff8!important;border-color:#d7e5f1!important;color:#477798!important}
+.goal-actions button{width:28px;height:28px;border:1px solid #b7d3ab;border-radius:7px;background:#d9ebd1;color:#2f6c35;font-size:17px;font-weight:700;box-shadow:0 1px 3px #314a2a24}
+.goal-actions button:last-child{border-color:#e9b9b1;background:#f6d9d4;color:#a43e34;font-size:19px}
+.goal-actions button:hover{background:#c7e1bc;color:#245c2b}
+.goal-actions button:last-child:hover{background:#efc2bb;color:#8f2e27}
+.goal-check{border:2px solid #9ab386;color:white}
+.goal-check.is-done{background:#54854d;border-color:#54854d}
+.check-button{border:2px solid #9ab386;color:white}
+.check-button.is-checked{background:#54854d;border-color:#54854d}
 @media(max-width:560px){.auth-shell{padding:16px}.auth-card{padding:25px 21px}.auth-brand{margin-bottom:28px}.auth-card h1{font-size:29px}.page-footer{gap:8px;flex-wrap:wrap}.page-footer .sync-status,.page-footer .sync-error{order:3;width:100%}.page-footer span:last-child{margin-left:auto}}

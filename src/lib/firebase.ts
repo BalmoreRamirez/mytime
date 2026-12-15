@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { initializeFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -16,4 +16,6 @@ const firebaseApp = firebaseConfigured
   : null;
 
 export const auth = firebaseApp && typeof window !== "undefined" ? getAuth(firebaseApp) : null;
-export const db = firebaseApp ? getFirestore(firebaseApp) : null;
+export const db = firebaseApp && typeof window !== "undefined"
+  ? initializeFirestore(firebaseApp, { experimentalForceLongPolling: true })
+  : null;
