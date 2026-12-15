@@ -264,6 +264,15 @@ body{font-size:15px}
 .theme-toggle>span{font-size:11px}
 .page-footer .sync-status,.page-footer .sync-error{font-size:11px}
 .nav-link kbd{font-size:11px}
+.account-menu-panel .account-install-button{color:#496e48;font-weight:700}
+.account-menu-panel .account-install-button:hover,.account-menu-panel .account-install-button:focus-visible{background:#edf3e8;outline:none}
+.install-modal{width:min(100%,460px)}
+.install-steps{margin:0 0 20px;padding-left:24px;color:#52614e;font-size:14px;line-height:1.6}
+.install-steps li+li{margin-top:8px}
+.install-steps strong{color:#365d36}
+[data-theme="dark"] .account-menu-panel .account-install-button{color:#bfe0ae}
+[data-theme="dark"] .account-menu-panel .account-install-button:hover,[data-theme="dark"] .account-menu-panel .account-install-button:focus-visible{background:#2c3d2d}
+[data-theme="dark"] .install-steps,[data-theme="dark"] .install-steps strong{color:#c3d6b9}
 @media(max-width:560px){
   body{font-size:16px}
   .nav-link,.nav-link:not(.active),.nav-link.active{font-size:14px}
