@@ -80,7 +80,10 @@ type AgendaTask = {
   color: string;
   done: boolean;
   goalName?: string;
+  goalNames?: string[];
+  completedGoalNames?: string[];
   actualMinutes?: number;
+  actualMinutesByGoal?: Record<string, number>;
 };
 
 type BeforeInstallPromptEvent = Event & {
@@ -97,6 +100,7 @@ type Goal = {
   color: string;
   completedDates: string[];
   completedMinutes: Record<string, number>;
+  compatibleGoalNames: string[];
 };
 
 type PlannerDateProposal = {
@@ -120,16 +124,44 @@ const isStoredAgendaTask = (task: unknown): task is AgendaTask => {
     typeof candidate.note === "string" && typeof candidate.done === "boolean";
 };
 
+const taskGoalNames = (task: AgendaTask) => task.goalNames?.length
+  ? task.goalNames
+  : task.goalName ? [task.goalName] : [];
+
+const taskGoalIsCompleted = (task: AgendaTask, goalName: string) => task.completedGoalNames
+  ? task.completedGoalNames.includes(goalName)
+  : task.done;
+
+const combinedTimeOverlap = (tasks: AgendaTask[]) => tasks.reduce((total, task) => {
+  const names = taskGoalNames(task);
+  if (names.length < 2) return total;
+  const minutesByGoal = names.map((name) => taskGoalIsCompleted(task, name) ? task.actualMinutesByGoal?.[name] ?? 0 : 0);
+  return total + Math.max(0, minutesByGoal.reduce((sum, minutes) => sum + minutes, 0) - Math.max(0, ...minutesByGoal));
+}, 0);
+
 const normalizeTasksByDate = (value: unknown): Record<string, AgendaTask[]> => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const validEntries = Object.entries(value).filter(([, tasks]) =>
     Array.isArray(tasks) && tasks.every(isStoredAgendaTask)
   ) as [string, AgendaTask[]][];
-  return Object.fromEntries(validEntries.map(([date, tasks]) => [date, tasks.map((task) => ({
-    ...task,
-    goalName: typeof task.goalName === "string" ? task.goalName : "",
-    actualMinutes: typeof task.actualMinutes === "number" ? task.actualMinutes : 0,
-  }))]));
+  return Object.fromEntries(validEntries.map(([date, tasks]) => [date, tasks.map((task) => {
+    const goalNames = taskGoalNames(task).filter((name) => typeof name === "string" && name);
+    const completedGoalNames = Array.isArray(task.completedGoalNames)
+      ? task.completedGoalNames.filter((name) => goalNames.includes(name))
+      : task.done ? goalNames : [];
+    const actualMinutes = typeof task.actualMinutes === "number" ? task.actualMinutes : 0;
+    const actualMinutesByGoal = task.actualMinutesByGoal && typeof task.actualMinutesByGoal === "object" && !Array.isArray(task.actualMinutesByGoal)
+      ? Object.fromEntries(Object.entries(task.actualMinutesByGoal).filter(([name, minutes]) => goalNames.includes(name) && typeof minutes === "number" && Number.isFinite(minutes) && minutes > 0))
+      : completedGoalNames.length ? Object.fromEntries(completedGoalNames.map((name) => [name, actualMinutes])) : {};
+    return {
+      ...task,
+      goalName: typeof task.goalName === "string" ? task.goalName : goalNames[0] ?? "",
+      goalNames,
+      completedGoalNames,
+      actualMinutes,
+      actualMinutesByGoal,
+    };
+  })]));
 };
 
 const normalizeGoals = (value: unknown): Goal[] | null => {
@@ -138,9 +170,13 @@ const normalizeGoals = (value: unknown): Goal[] | null => {
     typeof goal.value === "number" && typeof goal.total === "number" && typeof goal.color === "string"
   )) return null;
 
+  const validNames = new Set(value.map((goal) => goal.name));
   return value.map((goal) => ({
     ...goal,
     dailyMinutes: typeof goal.dailyMinutes === "number" ? goal.dailyMinutes : minutesFromDetail(goal.detail),
+    compatibleGoalNames: Array.isArray(goal.compatibleGoalNames)
+      ? [...new Set(goal.compatibleGoalNames.filter((name: unknown) => typeof name === "string" && name !== goal.name && validNames.has(name)))]
+      : [],
     completedDates: Array.isArray(goal.completedDates) ? goal.completedDates.filter((date: unknown) => typeof date === "string") : [],
     completedMinutes: goal.completedMinutes && typeof goal.completedMinutes === "object" && !Array.isArray(goal.completedMinutes)
       ? Object.fromEntries(Object.entries(goal.completedMinutes).filter(([date, minutes]) =>
@@ -160,10 +196,10 @@ const initialTasks: AgendaTask[] = [
 ];
 
 const initialGoals = [
-  { name: "Ejercicio", detail: "4 días esta semana", dailyMinutes: 45, value: 0, total: 4, color: "lime", completedDates: [] as string[], completedMinutes: {} as Record<string, number> },
-  { name: "Estudiar inglés", detail: "Meta de hoy · 40 min", dailyMinutes: 40, value: 0, total: 1, color: "blue", completedDates: [] as string[], completedMinutes: {} as Record<string, number> },
-  { name: "Leer", detail: "Meta de hoy · 30 min", dailyMinutes: 30, value: 0, total: 1, color: "peach", completedDates: [] as string[], completedMinutes: {} as Record<string, number> },
-  { name: "Estudio bíblico", detail: "Meta de hoy · 30 min", dailyMinutes: 30, value: 0, total: 1, color: "yellow", completedDates: [] as string[], completedMinutes: {} as Record<string, number> },
+  { name: "Ejercicio", detail: "4 días esta semana", dailyMinutes: 45, value: 0, total: 4, color: "lime", completedDates: [] as string[], completedMinutes: {} as Record<string, number>, compatibleGoalNames: [] as string[] },
+  { name: "Estudiar inglés", detail: "Meta de hoy · 40 min", dailyMinutes: 40, value: 0, total: 1, color: "blue", completedDates: [] as string[], completedMinutes: {} as Record<string, number>, compatibleGoalNames: [] as string[] },
+  { name: "Leer", detail: "Meta de hoy · 30 min", dailyMinutes: 30, value: 0, total: 1, color: "peach", completedDates: [] as string[], completedMinutes: {} as Record<string, number>, compatibleGoalNames: [] as string[] },
+  { name: "Estudio bíblico", detail: "Meta de hoy · 30 min", dailyMinutes: 30, value: 0, total: 1, color: "yellow", completedDates: [] as string[], completedMinutes: {} as Record<string, number>, compatibleGoalNames: [] as string[] },
 ];
 
 export default function Home() {
@@ -214,7 +250,9 @@ export default function Home() {
   const monthlyHistory = Array.from(new Set(goals.flatMap((goal) => goal.completedDates.filter((date) => date.startsWith(monthPrefix)))))
     .sort((a, b) => b.localeCompare(a));
   const monthlyGoalCompletions = goals.flatMap((goal) => goal.completedDates.filter((date) => date.startsWith(monthPrefix)));
-  const monthlyDedicatedMinutes = goals.reduce((sum, goal) => sum + Object.entries(goal.completedMinutes).reduce((goalSum, [date, minutes]) => goalSum + (date.startsWith(monthPrefix) ? minutes : 0), 0), 0);
+  const monthlyGoalMinutes = goals.reduce((sum, goal) => sum + Object.entries(goal.completedMinutes).reduce((goalSum, [date, minutes]) => goalSum + (date.startsWith(monthPrefix) ? minutes : 0), 0), 0);
+  const monthlySharedTimeOverlap = Object.entries(tasksByDate).reduce((sum, [date, dayTasks]) => sum + (date.startsWith(monthPrefix) ? combinedTimeOverlap(dayTasks) : 0), 0);
+  const monthlyDedicatedMinutes = Math.max(0, monthlyGoalMinutes - monthlySharedTimeOverlap);
   const monthlyUnloggedCount = goals.reduce((count, goal) => count + goal.completedDates.filter((date) => date.startsWith(monthPrefix) && goal.completedMinutes[date] === undefined).length, 0);
   const monthlyGoalTime = goals.map((goal) => ({
     name: goal.name,
@@ -237,7 +275,9 @@ export default function Home() {
   const weeklyCompletionCount = goals.reduce((sum, goal) => sum + goal.completedDates.filter((date) => weekDates.some((day) => localDateKey(day) === date)).length, 0);
   const weeklyCompletedDays = weekDates.filter((day) => goals.some((goal) => goal.completedDates.includes(localDateKey(day)))).length;
   const weeklyGoalProgress = (goal: Goal) => goal.completedDates.filter((date) => weekDates.some((day) => localDateKey(day) === date)).length;
-  const weeklyDedicatedMinutes = goals.reduce((sum, goal) => sum + weekDates.reduce((weekSum, day) => weekSum + (goal.completedMinutes[localDateKey(day)] ?? 0), 0), 0);
+  const weeklyGoalMinutes = goals.reduce((sum, goal) => sum + weekDates.reduce((weekSum, day) => weekSum + (goal.completedMinutes[localDateKey(day)] ?? 0), 0), 0);
+  const weeklySharedTimeOverlap = weekDates.reduce((sum, day) => sum + combinedTimeOverlap(tasksByDate[localDateKey(day)] ?? []), 0);
+  const weeklyDedicatedMinutes = Math.max(0, weeklyGoalMinutes - weeklySharedTimeOverlap);
   const weeklyGoalTime = goals.map((goal) => ({
     name: goal.name,
     color: goal.color,
@@ -251,7 +291,9 @@ export default function Home() {
     color: goal.color,
     minutes: Object.entries(goal.completedMinutes).reduce((sum, [date, minutes]) => sum + (date.startsWith(annualPrefix) ? minutes : 0), 0),
   }));
-  const annualDedicatedMinutes = annualGoalTime.reduce((sum, goal) => sum + goal.minutes, 0);
+  const annualGoalMinutes = annualGoalTime.reduce((sum, goal) => sum + goal.minutes, 0);
+  const annualSharedTimeOverlap = Object.entries(tasksByDate).reduce((sum, [date, dayTasks]) => sum + (date.startsWith(annualPrefix) ? combinedTimeOverlap(dayTasks) : 0), 0);
+  const annualDedicatedMinutes = Math.max(0, annualGoalMinutes - annualSharedTimeOverlap);
   const annualGoalTimeMax = Math.max(1, ...annualGoalTime.map((goal) => goal.minutes));
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [editingGoalName, setEditingGoalName] = useState<string | null>(null);
@@ -259,6 +301,7 @@ export default function Home() {
   const [goalName, setGoalName] = useState("");
   const [goalMinutes, setGoalMinutes] = useState("30");
   const [goalDays, setGoalDays] = useState("1");
+  const [goalCompatibleNames, setGoalCompatibleNames] = useState<string[]>([]);
   const [showActivityForm, setShowActivityForm] = useState(false);
   const [activityTitle, setActivityTitle] = useState("");
   const [activityTime, setActivityTime] = useState("15:00");
@@ -391,13 +434,12 @@ export default function Home() {
         if (datedTasks) {
           const parsedByDate: unknown = JSON.parse(datedTasks);
           if (parsedByDate && typeof parsedByDate === "object" && !Array.isArray(parsedByDate)) {
-            const validEntries = Object.entries(parsedByDate).filter(([, dayTasks]) => Array.isArray(dayTasks) && dayTasks.every(isStoredAgendaTask)) as [string, AgendaTask[]][];
-            setTasksByDate(Object.fromEntries(validEntries.map(([date, dayTasks]) => [date, dayTasks.map((task) => ({ ...task, goalName: typeof task.goalName === "string" ? task.goalName : "", actualMinutes: typeof task.actualMinutes === "number" ? task.actualMinutes : 0 }))])));
+            setTasksByDate(normalizeTasksByDate(parsedByDate));
           }
         } else if (legacyTasks) {
           const parsedTasks: unknown = JSON.parse(legacyTasks);
           if (Array.isArray(parsedTasks) && parsedTasks.every(isStoredAgendaTask)) {
-            setTasksByDate({ [today]: parsedTasks.map((task) => ({ ...task, goalName: typeof task.goalName === "string" ? task.goalName : "", actualMinutes: typeof task.actualMinutes === "number" ? task.actualMinutes : 0 })) });
+            setTasksByDate(normalizeTasksByDate({ [today]: parsedTasks }));
           } else {
             setTasksByDate({ [today]: initialTasks });
           }
@@ -623,7 +665,16 @@ export default function Home() {
   const plannerMinimumDateObject = new Date(`${agendaDateKey}T12:00:00`);
   plannerMinimumDateObject.setDate(plannerMinimumDateObject.getDate() + 1);
   const plannerMinimumDate = localDateKey(plannerMinimumDateObject);
-  const plannerPlannedCount = (plannerProposal?.length ?? 0) + (plannerRescheduleProposal?.filter((item) => item.task).length ?? 0);
+  const plannerRescheduleTasks = new Map((plannerRescheduleProposal ?? []).flatMap((item) => item.task ? [[item.task.id, item.task] as const] : []));
+  const plannerPlannedCount = (plannerProposal?.length ?? 0) + plannerRescheduleTasks.size;
+  const completionTask = completionEntry?.taskId
+    ? (tasksByDate[completionEntry.dateKey] ?? []).find((task) => task.id === completionEntry.taskId)
+    : undefined;
+  const canMarkCompletionPending = completionEntry
+    ? completionTask
+      ? taskGoalIsCompleted(completionTask, completionEntry.goalName)
+      : goals.find((goal) => goal.name === completionEntry.goalName)?.completedDates.includes(completionEntry.dateKey) ?? false
+    : false;
   const moveAgendaDate = (days: number) => {
     const nextDate = new Date(`${agendaDateKey}T12:00:00`);
     nextDate.setDate(nextDate.getDate() + days);
@@ -668,9 +719,9 @@ export default function Home() {
       const weeklyCount = goal.completedDates.filter((date) => date >= weekStart && date <= weekEnd).length;
       const weeklyScheduledCount = Object.entries(tasksByDate).reduce((count, [date, tasks]) => {
         if (date < weekStart || date > weekEnd) return count;
-        return count + tasks.filter((task) => task.goalName === goal.name && !task.done).length;
+        return count + tasks.filter((task) => taskGoalNames(task).includes(goal.name) && !taskGoalIsCompleted(task, goal.name)).length;
       }, 0);
-      const alreadyScheduled = existingTasks.some((task) => task.goalName === goal.name);
+      const alreadyScheduled = existingTasks.some((task) => taskGoalNames(task).includes(goal.name));
       if (goal.completedDates.includes(dateKey) || weeklyCount + weeklyScheduledCount >= goal.total || alreadyScheduled) unavailable.push(goal.name);
       else eligibleGoals.push(goal);
     }
@@ -680,12 +731,32 @@ export default function Home() {
     const usedIds = Object.values(tasksByDate).flat().reduce((max, task) => Math.max(max, task.id + 1), Date.now());
     let nextId = Math.max(plannerTaskIdRef.current, Date.now(), usedIds);
 
-    for (const goal of eligibleGoals) {
-      const duration = goal.dailyMinutes;
-      if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
-        noFit.push(goal.name);
-        continue;
+    const validGoals = eligibleGoals.filter((goal) => {
+      const valid = Number.isInteger(goal.dailyMinutes) && goal.dailyMinutes >= 1 && goal.dailyMinutes <= 1440;
+      if (!valid) noFit.push(goal.name);
+      return valid;
+    });
+    const groupedGoals: Goal[][] = [];
+    const groupedNames = new Set<string>();
+    for (const goal of validGoals) {
+      if (groupedNames.has(goal.name)) continue;
+      const group = [goal];
+      groupedNames.add(goal.name);
+      for (const candidate of validGoals) {
+        if (groupedNames.has(candidate.name)) continue;
+        const compatibleWithGroup = group.every((member) =>
+          member.compatibleGoalNames.includes(candidate.name) && candidate.compatibleGoalNames.includes(member.name)
+        );
+        if (compatibleWithGroup) {
+          group.push(candidate);
+          groupedNames.add(candidate.name);
+        }
       }
+      groupedGoals.push(group);
+    }
+
+    for (const group of groupedGoals) {
+      const duration = Math.max(...group.map((goal) => goal.dailyMinutes));
 
       let start = windowStart;
       let slot: { start: number; end: number } | undefined;
@@ -699,28 +770,35 @@ export default function Home() {
       }
 
       if (!slot) {
-        noFit.push(goal.name);
+        noFit.push(...group.map((goal) => goal.name));
         continue;
       }
 
       occupied.push(slot);
-      const icon = goal.color === "lime" ? "↗" : goal.color === "blue" ? "文" : goal.color === "peach" ? "▤" : goal.color === "yellow" ? "✧" : "✦";
+      const goalNames = group.map((goal) => goal.name);
+      const firstGoal = group[0];
+      const icon = group.length > 1 ? "✦" : firstGoal.color === "lime" ? "↗" : firstGoal.color === "blue" ? "文" : firstGoal.color === "peach" ? "▤" : firstGoal.color === "yellow" ? "✧" : "✦";
       tasks.push({
         id: nextId++,
         time: timeFromMinutes(slot.start),
         end: timeFromMinutes(slot.end),
-        title: goal.name,
-        note: `Objetivo personal · ${duration} min`,
+        title: goalNames.join(" + "),
+        note: group.length > 1
+          ? `Objetivos combinados · ${group.map((goal) => `${goal.name} ${goal.dailyMinutes} min`).join(" + ")}`
+          : `Objetivo personal · ${duration} min`,
         icon,
-        color: goal.color,
+        color: firstGoal.color,
         done: false,
-        goalName: goal.name,
+        goalName: firstGoal.name,
+        goalNames,
+        completedGoalNames: [],
         actualMinutes: 0,
+        actualMinutesByGoal: {},
       });
     }
 
     plannerTaskIdRef.current = nextId;
-    return { tasks, noFit, unavailable };
+    return { tasks: tasks.sort((first, second) => first.time.localeCompare(second.time)), noFit, unavailable };
   };
   const validatePlannerWindow = () => {
     const start = minutesFromTime(plannerStart);
@@ -757,17 +835,21 @@ export default function Home() {
       setPlannerRescheduleProposal(null);
       return;
     }
-    const reservedByDate: Record<string, AgendaTask[]> = {};
-    const proposal = goalsToReschedule.flatMap<PlannerRescheduleItem>((goal) => {
+    const goalsByDate = new Map<string, Goal[]>();
+    for (const goal of goalsToReschedule) {
       const dateKey = plannerDestinationDates[goal.name];
-      const result = proposeGoalsForDate([goal], dateKey, reservedByDate[dateKey] ?? []);
-      if (result.tasks[0]) {
-        reservedByDate[dateKey] = [...(reservedByDate[dateKey] ?? []), result.tasks[0]];
-        return [{ goalName: goal.name, dateKey, task: result.tasks[0] }];
+      goalsByDate.set(dateKey, [...(goalsByDate.get(dateKey) ?? []), goal]);
+    }
+    const proposal: PlannerRescheduleItem[] = [];
+    for (const [dateKey, dateGoals] of goalsByDate) {
+      const result = proposeGoalsForDate(dateGoals, dateKey);
+      for (const goal of dateGoals) {
+        const task = result.tasks.find((candidate) => taskGoalNames(candidate).includes(goal.name));
+        if (task) proposal.push({ goalName: goal.name, dateKey, task });
+        else if (result.unavailable.includes(goal.name)) proposal.push({ goalName: goal.name, dateKey, issue: "unavailable" });
+        else proposal.push({ goalName: goal.name, dateKey, issue: "noFit" });
       }
-      if (result.unavailable.length) return [{ goalName: goal.name, dateKey, issue: "unavailable" as const }];
-      return [{ goalName: goal.name, dateKey, issue: "noFit" as const }];
-    });
+    }
     setPlannerError("");
     setPlannerRescheduleProposal(proposal);
   };
@@ -778,9 +860,10 @@ export default function Home() {
       if (plannerProposal?.length) {
         next[agendaDateKey] = [...(next[agendaDateKey] ?? []), ...plannerProposal].sort((a, b) => a.time.localeCompare(b.time));
       }
-      for (const item of plannerRescheduleProposal ?? []) {
-        if (!item.task) continue;
-        next[item.dateKey] = [...(next[item.dateKey] ?? []), item.task].sort((a, b) => a.time.localeCompare(b.time));
+      for (const task of plannerRescheduleTasks.values()) {
+        const dateKey = plannerRescheduleProposal?.find((item) => item.task?.id === task.id)?.dateKey;
+        if (!dateKey) continue;
+        next[dateKey] = [...(next[dateKey] ?? []), task].sort((a, b) => a.time.localeCompare(b.time));
       }
       return next;
     });
@@ -794,8 +877,10 @@ export default function Home() {
     const currentTasks = tasksByDate[agendaDateKey] ?? [];
     const target = currentTasks.find((task) => task.id === id);
     if (!target) return;
-    if (!target.done && target.goalName) {
-      openCompletionForm(target.goalName, agendaDateKey, target.id);
+    const linkedGoals = taskGoalNames(target);
+    if (linkedGoals.length) {
+      const nextGoal = linkedGoals.find((name) => !taskGoalIsCompleted(target, name)) ?? linkedGoals[linkedGoals.length - 1];
+      openCompletionForm(nextGoal, agendaDateKey, target.id);
       return;
     }
     const completedMinutes = Math.max(0, minutesFromTime(target.end) - minutesFromTime(target.time));
@@ -803,21 +888,17 @@ export default function Home() {
       ? { ...task, done: !target.done, actualMinutes: target.done ? 0 : completedMinutes }
       : task);
     setTasksByDate((current) => ({ ...current, [agendaDateKey]: updatedTasks }));
-    if (target.goalName) {
-      const remaining = updatedTasks.filter((task) => task.goalName === target.goalName && task.done);
-      setGoals((current) => current.map((goal) => {
-        if (goal.name !== target.goalName) return goal;
-        const completedMinutes = { ...goal.completedMinutes };
-        if (remaining.length) completedMinutes[agendaDateKey] = remaining.reduce((sum, task) => sum + (task.actualMinutes ?? 0), 0);
-        else delete completedMinutes[agendaDateKey];
-        return { ...goal, completedDates: remaining.length ? (goal.completedDates.includes(agendaDateKey) ? goal.completedDates : [...goal.completedDates, agendaDateKey]) : goal.completedDates.filter((date) => date !== agendaDateKey), completedMinutes };
-      }));
-    }
   };
   const unlinkActivity = (id: number) => {
     setTasksByDate((current) => ({
       ...current,
-      [agendaDateKey]: (current[agendaDateKey] ?? []).map((task) => task.id === id ? { ...task, goalName: "" } : task),
+      [agendaDateKey]: (current[agendaDateKey] ?? []).map((task) => task.id === id ? {
+        ...task,
+        goalName: "",
+        goalNames: [],
+        completedGoalNames: [],
+        actualMinutesByGoal: {},
+      } : task),
     }));
   };
   const addActivity = (event: React.FormEvent<HTMLFormElement>) => {
@@ -841,7 +922,7 @@ export default function Home() {
       setFormError("Ese horario coincide con otra actividad. Elige otro momento para tu actividad.");
       return;
     }
-    const newTask: AgendaTask = { id: Date.now(), time: activityTime, end: timeFromMinutes(finish), title, note: `Actividad personal · ${duration} min`, icon: "✦", color: "lime", done: false, goalName: activityGoalName, actualMinutes: 0 };
+    const newTask: AgendaTask = { id: Date.now(), time: activityTime, end: timeFromMinutes(finish), title, note: `Actividad personal · ${duration} min`, icon: "✦", color: "lime", done: false, goalName: activityGoalName, goalNames: activityGoalName ? [activityGoalName] : [], completedGoalNames: [], actualMinutes: 0, actualMinutesByGoal: {} };
     setTasksByDate((current) => ({
       ...current,
       [agendaDateKey]: [...(current[agendaDateKey] ?? []), newTask].sort((a, b) => a.time.localeCompare(b.time)),
@@ -867,34 +948,59 @@ export default function Home() {
     if (editingGoalName !== null) {
       const previousName = editingGoalName;
       const nextName = normalizedName;
-      setGoals((current) => current.map((goal) => goal.name === editingGoalName ? {
-        ...goal,
-        name: nextName,
-        detail: `Meta de hoy · ${goalMinutes} min${days > 1 ? ` · ${days} días por semana` : ""}`,
-        dailyMinutes: Number(goalMinutes),
-        total: days,
-      } : goal));
-      setTasksByDate((current) => Object.fromEntries(Object.entries(current).map(([date, dayTasks]) => [date, dayTasks.map((task) => task.goalName === previousName ? { ...task, goalName: nextName } : task)])));
+      const compatibleNames = goalCompatibleNames.filter((name) => name !== previousName && goals.some((goal) => goal.name === name));
+      setGoals((current) => current.map((goal) => {
+        if (goal.name === previousName) return {
+          ...goal,
+          name: nextName,
+          detail: `Meta de hoy · ${goalMinutes} min${days > 1 ? ` · ${days} días por semana` : ""}`,
+          dailyMinutes: Number(goalMinutes),
+          total: days,
+          compatibleGoalNames: compatibleNames,
+        };
+        const peerNames = goal.compatibleGoalNames.filter((name) => name !== previousName && name !== nextName);
+        if (compatibleNames.includes(goal.name)) peerNames.push(nextName);
+        return { ...goal, compatibleGoalNames: peerNames };
+      }));
+      setTasksByDate((current) => Object.fromEntries(Object.entries(current).map(([date, dayTasks]) => [date, dayTasks.map((task) => {
+        const goalNames = taskGoalNames(task).map((name) => name === previousName ? nextName : name);
+        const completedGoalNames = (task.completedGoalNames ?? (task.done ? taskGoalNames(task) : [])).map((name) => name === previousName ? nextName : name);
+        const actualMinutesByGoal = { ...(task.actualMinutesByGoal ?? {}) };
+        if (actualMinutesByGoal[previousName] !== undefined) {
+          actualMinutesByGoal[nextName] = actualMinutesByGoal[previousName];
+          delete actualMinutesByGoal[previousName];
+        }
+        return { ...task, goalName: goalNames[0] ?? "", goalNames, completedGoalNames, actualMinutesByGoal };
+      })])));
       setEditingGoalName(null);
       setGoalName("");
       setGoalMinutes("30");
       setGoalDays("1");
+      setGoalCompatibleNames([]);
       setShowGoalForm(false);
       return;
     }
-    setGoals((current) => [...current, {
-      name: normalizedName,
-      detail: `Meta de hoy · ${goalMinutes} min${days > 1 ? ` · ${days} días por semana` : ""}`,
-      dailyMinutes: Number(goalMinutes),
-      value: 0,
-      total: days,
-      color: colors[current.length % colors.length],
-      completedDates: [],
-      completedMinutes: {},
-    }]);
+    setGoals((current) => {
+      const compatibleNames = goalCompatibleNames.filter((name) => current.some((goal) => goal.name === name));
+      const newGoal: Goal = {
+        name: normalizedName,
+        detail: `Meta de hoy · ${goalMinutes} min${days > 1 ? ` · ${days} días por semana` : ""}`,
+        dailyMinutes: Number(goalMinutes),
+        value: 0,
+        total: days,
+        color: colors[current.length % colors.length],
+        completedDates: [],
+        completedMinutes: {},
+        compatibleGoalNames: compatibleNames,
+      };
+      return [...current.map((goal) => compatibleNames.includes(goal.name)
+        ? { ...goal, compatibleGoalNames: [...new Set([...goal.compatibleGoalNames, normalizedName])] }
+        : goal), newGoal];
+    });
     setGoalName("");
     setGoalMinutes("30");
     setGoalDays("1");
+    setGoalCompatibleNames([]);
     setGoalFormError("");
     setShowGoalForm(false);
   };
@@ -903,23 +1009,41 @@ export default function Home() {
     setGoalName("");
     setGoalMinutes("30");
     setGoalDays("1");
+    setGoalCompatibleNames([]);
     setGoalFormError("");
     setShowGoalForm(true);
   };
   const openEditGoalForm = (goal: typeof initialGoals[number]) => {
-    const minutes = goal.detail.match(/(\d+) min/)?.[1] ?? "30";
+    const minutes = String(goal.dailyMinutes);
     const days = goal.detail.match(/(\d+) días por semana/)?.[1] ?? String(goal.total);
     setEditingGoalName(goal.name);
     setGoalName(goal.name);
-    setGoalMinutes(["15", "30", "45", "60", "90", "120"].includes(minutes) ? minutes : "30");
+    setGoalMinutes(["15", "30", "40", "45", "60", "90", "120"].includes(minutes) ? minutes : "30");
     setGoalDays(["1", "2", "3", "4", "5", "6", "7"].includes(days) ? days : "1");
+    setGoalCompatibleNames(goal.compatibleGoalNames ?? []);
     setGoalFormError("");
     setShowGoalForm(true);
   };
   const deleteGoal = (name: string) => {
     if (window.confirm(`¿Eliminar el objetivo «${name}»?`)) {
-      setGoals((current) => current.filter((goal) => goal.name !== name));
-      setTasksByDate((current) => Object.fromEntries(Object.entries(current).map(([date, dayTasks]) => [date, dayTasks.map((task) => task.goalName === name ? { ...task, goalName: "", actualMinutes: 0 } : task)])));
+      setGoals((current) => current.filter((goal) => goal.name !== name).map((goal) => ({
+        ...goal,
+        compatibleGoalNames: goal.compatibleGoalNames.filter((compatibleName) => compatibleName !== name),
+      })));
+      setTasksByDate((current) => Object.fromEntries(Object.entries(current).map(([date, dayTasks]) => [date, dayTasks.map((task) => {
+        const goalNames = taskGoalNames(task).filter((goalName) => goalName !== name);
+        const completedGoalNames = (task.completedGoalNames ?? (task.done ? taskGoalNames(task) : [])).filter((goalName) => goalName !== name);
+        const actualMinutesByGoal = { ...(task.actualMinutesByGoal ?? {}) };
+        delete actualMinutesByGoal[name];
+        return {
+          ...task,
+          goalName: goalNames[0] ?? "",
+          goalNames,
+          completedGoalNames,
+          actualMinutesByGoal,
+          done: goalNames.length ? goalNames.every((goalName) => completedGoalNames.includes(goalName)) : task.done,
+        };
+      })])));
     }
   };
   const openCompletionForm = (goalName: string, dateKey = todayKey, taskId?: number) => {
@@ -927,8 +1051,27 @@ export default function Home() {
     if (!goal) return;
     setCompletionEntry({ goalName, dateKey, taskId });
     const linkedTask = taskId ? (tasksByDate[dateKey] ?? []).find((task) => task.id === taskId) : undefined;
-    setCompletionMinutes(String(linkedTask?.actualMinutes || goal.completedMinutes[dateKey] || goal.dailyMinutes));
+    const linkedGoalNames = linkedTask ? taskGoalNames(linkedTask) : [];
+    const taskMinutes = linkedTask?.actualMinutesByGoal?.[goalName] ?? (linkedGoalNames.length === 1 ? linkedTask?.actualMinutes : undefined);
+    setCompletionMinutes(String(taskMinutes || goal.completedMinutes[dateKey] || goal.dailyMinutes));
     setCompletionError("");
+  };
+  const syncGoalCompletionForDate = (goalName: string, dateKey: string, dayTasks: AgendaTask[]) => {
+    const completedTasks = dayTasks.filter((task) => taskGoalNames(task).includes(goalName) && taskGoalIsCompleted(task, goalName));
+    setGoals((current) => current.map((goal) => {
+      if (goal.name !== goalName) return goal;
+      if (!completedTasks.length) {
+        const completedMinutes = { ...goal.completedMinutes };
+        delete completedMinutes[dateKey];
+        return { ...goal, completedDates: goal.completedDates.filter((date) => date !== dateKey), completedMinutes };
+      }
+      const minutes = completedTasks.reduce((sum, task) => sum + (task.actualMinutesByGoal?.[goalName] ?? task.actualMinutes ?? 0), 0);
+      return {
+        ...goal,
+        completedDates: goal.completedDates.includes(dateKey) ? goal.completedDates : [...goal.completedDates, dateKey],
+        completedMinutes: minutes > 0 ? { ...goal.completedMinutes, [dateKey]: minutes } : goal.completedMinutes,
+      };
+    }));
   };
   const saveGoalCompletion = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -940,14 +1083,22 @@ export default function Home() {
     }
     if (completionEntry.taskId) {
       const currentDayTasks = tasksByDate[completionEntry.dateKey] ?? [];
-      const updatedDayTasks = currentDayTasks.map((task) => task.id === completionEntry.taskId ? { ...task, done: true, actualMinutes: minutes } : task);
+      const updatedDayTasks = currentDayTasks.map((task) => {
+        if (task.id !== completionEntry.taskId) return task;
+        const goalNames = taskGoalNames(task);
+        const completedGoalNames = [...new Set([...(task.completedGoalNames ?? (task.done ? goalNames : [])), completionEntry.goalName])];
+        const actualMinutesByGoal = { ...(task.actualMinutesByGoal ?? {}), [completionEntry.goalName]: minutes };
+        const actualMinutes = Math.max(0, ...Object.values(actualMinutesByGoal));
+        return {
+          ...task,
+          done: goalNames.length ? goalNames.every((name) => completedGoalNames.includes(name)) : true,
+          completedGoalNames,
+          actualMinutes,
+          actualMinutesByGoal,
+        };
+      });
       setTasksByDate((current) => ({ ...current, [completionEntry.dateKey]: updatedDayTasks }));
-      const linkedMinutes = updatedDayTasks.filter((task) => task.goalName === completionEntry.goalName && task.done).reduce((sum, task) => sum + (task.actualMinutes ?? 0), 0);
-      setGoals((current) => current.map((goal) => goal.name !== completionEntry.goalName ? goal : {
-        ...goal,
-        completedDates: goal.completedDates.includes(completionEntry.dateKey) ? goal.completedDates : [...goal.completedDates, completionEntry.dateKey],
-        completedMinutes: { ...goal.completedMinutes, [completionEntry.dateKey]: linkedMinutes },
-      }));
+      syncGoalCompletionForDate(completionEntry.goalName, completionEntry.dateKey, updatedDayTasks);
     } else {
       setGoals((current) => current.map((goal) => goal.name !== completionEntry.goalName ? goal : {
         ...goal,
@@ -959,16 +1110,22 @@ export default function Home() {
   };
   const markGoalPending = () => {
     if (!completionEntry) return;
-    setTasksByDate((current) => ({
-      ...current,
-      [completionEntry.dateKey]: (current[completionEntry.dateKey] ?? []).map((task) => task.goalName === completionEntry.goalName ? { ...task, done: false, actualMinutes: 0 } : task),
-    }));
-    setGoals((current) => current.map((goal) => {
-      if (goal.name !== completionEntry.goalName) return goal;
-      const completedMinutes = { ...goal.completedMinutes };
-      delete completedMinutes[completionEntry.dateKey];
-      return { ...goal, completedDates: goal.completedDates.filter((date) => date !== completionEntry.dateKey), completedMinutes };
-    }));
+    const currentDayTasks = tasksByDate[completionEntry.dateKey] ?? [];
+    const updatedDayTasks = currentDayTasks.map((task) => {
+      if (!taskGoalNames(task).includes(completionEntry.goalName) || (completionEntry.taskId && task.id !== completionEntry.taskId)) return task;
+      const completedGoalNames = (task.completedGoalNames ?? (task.done ? taskGoalNames(task) : [])).filter((name) => name !== completionEntry.goalName);
+      const actualMinutesByGoal = { ...(task.actualMinutesByGoal ?? {}) };
+      delete actualMinutesByGoal[completionEntry.goalName];
+      return {
+        ...task,
+        completedGoalNames,
+        actualMinutesByGoal,
+        actualMinutes: Math.max(0, ...Object.values(actualMinutesByGoal)),
+        done: taskGoalNames(task).every((name) => completedGoalNames.includes(name)),
+      };
+    });
+    setTasksByDate((current) => ({ ...current, [completionEntry.dateKey]: updatedDayTasks }));
+    syncGoalCompletionForDate(completionEntry.goalName, completionEntry.dateKey, updatedDayTasks);
     setCompletionEntry(null);
   };
 
@@ -1061,7 +1218,14 @@ export default function Home() {
             <div className="date-row"><div><div className="eyebrow">{agendaDateKey === todayKey ? (todayLabel || "AGENDA DIARIA") : agendaDateLabel}</div><h1>Un día a la vez<span>.</span></h1><p className="subheading">Un poco de intención puede cambiar todo tu día.</p></div><div className="date-controls"><button aria-label="Día anterior" onClick={() => moveAgendaDate(-1)}>‹</button><button className="today-button" onClick={() => setAgendaDateKey(todayKey)}>Hoy</button><button aria-label="Día siguiente" onClick={() => moveAgendaDate(1)}>›</button><button type="button" className="calendar-button" aria-label="Elegir fecha de agenda" title="Elegir fecha" onClick={openAgendaDatePicker}>▦</button><input ref={agendaDatePickerRef} className="agenda-date-picker" type="date" tabIndex={-1} value={agendaDateKey} aria-label="Seleccionar fecha de agenda" onChange={(event) => { if (event.target.value) setAgendaDateKey(event.target.value); }} /></div></div>
             <div className="day-summary"><div className="summary-count"><strong>{completed}<span> / {tasks.length}</span></strong><small>actividades completadas</small></div><div className="summary-progress"><div className="progress-track"><span style={{ width: `${progressPercent}%` }} /></div><div className="progress-caption"><span>Progreso de hoy</span><strong>{progressPercent}%</strong></div></div><div className="summary-flower">✳</div></div>
             <div className="section-head"><div><h2>Tu día</h2><span className="muted">{tasks.length} {tasks.length === 1 ? "actividad" : "actividades"} · {Math.floor(tasks.reduce((sum, task) => { const [sh, sm] = task.time.split(":").map(Number); const [eh, em] = task.end.split(":").map(Number); return sum + eh * 60 + em - sh * 60 - sm; }, 0) / 60)} h {tasks.reduce((sum, task) => { const [sh, sm] = task.time.split(":").map(Number); const [eh, em] = task.end.split(":").map(Number); return sum + eh * 60 + em - sh * 60 - sm; }, 0) % 60} min</span></div><div className="agenda-actions"><button className="secondary-button" onClick={openPlanner}>✦ <span>Planificación automática</span></button><button className="primary-button" onClick={() => { setFormError(""); setActivityGoalName(""); setShowActivityForm(true); }}><span>＋</span> Añadir actividad</button></div></div>
-            <div className="timeline">{tasks.map((task, index) => <article className={`task-row ${task.done ? "task-done" : ""}`} key={task.id}><div className="time-label">{task.time}<small>{task.end}</small></div><div className="timeline-rail"><span className={`rail-dot ${task.done ? "checked" : ""}`}>{task.done ? "✓" : ""}</span>{index < tasks.length - 1 && <span className="rail-line" />}</div><div className={`task-card ${task.done ? "completed-card" : ""}`}><div className={`task-icon ${task.color}`}>{task.icon}</div><div className="task-copy"><h3>{task.title}{task.id === 2 && <span className="together-tag">↗ COMBINADA</span>}{task.goalName && <span className="task-goal-association"><span className="goal-link-tag">◎ {task.goalName}</span><button type="button" className="unlink-goal-button" onClick={() => unlinkActivity(task.id)} aria-label={`Desvincular ${task.title} del objetivo ${task.goalName}`} title="Desvincular del objetivo">Desvincular</button></span>}</h3><p>{task.note}{task.done && task.actualMinutes ? ` · ${formatMinutes(task.actualMinutes)} dedicados` : ""}</p></div><button onClick={() => toggle(task.id)} className={`check-button ${task.done ? "is-checked" : ""}`} aria-label={task.done ? `Marcar ${task.title} pendiente` : `Marcar ${task.title} completada`}>{task.done ? "✓" : ""}</button></div></article>)}</div>{tasks.length === 0 && <div className="agenda-empty"><p>Este día todavía no tiene actividades.</p><button type="button" className="secondary-button" onClick={() => { setFormError(""); setActivityGoalName(""); setShowActivityForm(true); }}>＋ Añadir la primera actividad</button></div>}
+            <div className="timeline">{tasks.map((task, index) => {
+              const linkedGoals = taskGoalNames(task);
+              const allGoalsDone = linkedGoals.length > 0 && linkedGoals.every((name) => taskGoalIsCompleted(task, name));
+              return <article className={`task-row ${task.done ? "task-done" : ""}`} key={task.id}><div className="time-label">{task.time}<small>{task.end}</small></div><div className="timeline-rail"><span className={`rail-dot ${task.done ? "checked" : ""}`}>{task.done ? "✓" : ""}</span>{index < tasks.length - 1 && <span className="rail-line" />}</div><div className={`task-card ${task.done ? "completed-card" : ""}`}><div className={`task-icon ${task.color}`}>{task.icon}</div><div className="task-copy"><h3>{task.title}{linkedGoals.length > 1 && <span className="together-tag">✦ COMBINADA</span>}</h3>{linkedGoals.length > 0 && <div className="task-goal-association" aria-label="Avance por objetivo">{linkedGoals.map((name) => {
+                const isDone = taskGoalIsCompleted(task, name);
+                return <button type="button" key={name} className={`goal-link-tag goal-progress-tag ${isDone ? "is-complete" : ""}`} onClick={() => openCompletionForm(name, agendaDateKey, task.id)} aria-label={`${isDone ? "Editar tiempo de" : "Completar"} ${name}`} title={`${name}: ${isDone ? "completado; editar tiempo" : "pendiente"}`}>{isDone ? "✓" : "○"} {name}</button>;
+              })}<button type="button" className="unlink-goal-button" onClick={() => unlinkActivity(task.id)} aria-label={`Desvincular ${task.title} de sus objetivos`} title="Desvincular de los objetivos">Desvincular</button></div>}<p>{task.note}{linkedGoals.length > 0 && allGoalsDone && task.actualMinutes ? ` · ${formatMinutes(task.actualMinutes)} dedicados` : task.done && linkedGoals.length === 0 && task.actualMinutes ? ` · ${formatMinutes(task.actualMinutes)} dedicados` : ""}</p></div>{linkedGoals.length === 0 && <button onClick={() => toggle(task.id)} className={`check-button ${task.done ? "is-checked" : ""}`} aria-label={task.done ? `Marcar ${task.title} pendiente` : `Marcar ${task.title} completada`}>{task.done ? "✓" : ""}</button>}</div></article>;
+            })}</div>{tasks.length === 0 && <div className="agenda-empty"><p>Este día todavía no tiene actividades.</p><button type="button" className="secondary-button" onClick={() => { setFormError(""); setActivityGoalName(""); setShowActivityForm(true); }}>＋ Añadir la primera actividad</button></div>}
             <div className="rest-note"><span>☼</span><div><strong>También hay espacio para descansar.</strong><small>El equilibrio también es parte del progreso.</small></div><span className="note-sparkle">✳</span></div>
           </section>
 
@@ -1075,13 +1239,13 @@ export default function Home() {
         <footer className="page-footer"><span>Hecho para avanzar a tu ritmo.</span><span className={cloudError ? "sync-error" : "sync-status"} role={cloudError ? "alert" : "status"}>{cloudError || (cloudSaving ? "Guardando tus cambios…" : "Tus cambios están sincronizados.")}</span><span>MYTIME <i>✳</i></span></footer>
       </section>
       {showActivityForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowActivityForm(false); }}><section className="activity-modal" role="dialog" aria-modal="true" aria-labelledby="activity-modal-title"><div className="modal-heading"><div><span className="eyebrow">TU AGENDA DE HOY</span><h2 id="activity-modal-title">Añadir actividad</h2></div><button type="button" className="modal-close" onClick={() => setShowActivityForm(false)} aria-label="Cerrar">×</button></div><p className="modal-description">Elige qué quieres hacer y reserva un espacio para ello.</p><form onSubmit={addActivity}><label>Nombre de la actividad<input autoFocus required maxLength={60} value={activityTitle} onChange={(event) => setActivityTitle(event.target.value)} placeholder="Ej. Practicar guitarra" /></label><label>Relacionar con un objetivo (opcional)<select value={activityGoalName} onChange={(event) => setActivityGoalName(event.target.value)}><option value="">Sin objetivo asociado</option>{goals.map((goal) => <option key={goal.name} value={goal.name}>{goal.name}</option>)}</select></label><div className="form-row"><label>Hora de inicio<input required type="time" value={activityTime} onChange={(event) => setActivityTime(event.target.value)} /></label><label>Duración<select value={activityDuration} onChange={(event) => setActivityDuration(event.target.value)}><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option><option value="90">1 hora 30 min</option><option value="120">2 horas</option></select></label></div>{formError && <p className="form-error" role="alert">{formError}</p>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setShowActivityForm(false)}>Cancelar</button><button type="submit" className="primary-button">Añadir a mi día</button></div></form></section></div>}
-      {showGoalForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowGoalForm(false); }}><section className="activity-modal" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title"><div className="modal-heading"><div><span className="eyebrow">OBJETIVOS PERSONALES</span><h2 id="goal-modal-title">{editingGoalName ? "Editar objetivo" : "Añadir objetivo"}</h2></div><button type="button" className="modal-close" onClick={() => setShowGoalForm(false)} aria-label="Cerrar">×</button></div><p className="modal-description">Elige cuánto tiempo quieres dedicarle y cuántos días por semana.</p><form onSubmit={addGoal}><label>Nombre del objetivo<input autoFocus required maxLength={60} value={goalName} onChange={(event) => { setGoalName(event.target.value); setGoalFormError(""); }} placeholder="Ej. Aprender guitarra" /></label><div className="form-row"><label>Tiempo diario<select value={goalMinutes} onChange={(event) => setGoalMinutes(event.target.value)}><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option><option value="90">1 hora 30 min</option><option value="120">2 horas</option></select></label><label>Días por semana<select value={goalDays} onChange={(event) => setGoalDays(event.target.value)}>{[1,2,3,4,5,6,7].map((days) => <option key={days} value={days}>{days} {days === 1 ? "día" : "días"}</option>)}</select></label></div>{goalFormError && <p className="form-error" role="alert">{goalFormError}</p>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setShowGoalForm(false)}>Cancelar</button><button type="submit" className="primary-button">{editingGoalName ? "Guardar cambios" : "Guardar objetivo"}</button></div></form></section></div>}
-      {completionEntry && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCompletionEntry(null); }}><section className="activity-modal" role="dialog" aria-modal="true" aria-labelledby="completion-modal-title"><div className="modal-heading"><div><span className="eyebrow">REGISTRAR TIEMPO</span><h2 id="completion-modal-title">{completionEntry.taskId ? `Completar actividad · ${completionEntry.goalName}` : completionEntry.goalName}</h2></div><button type="button" className="modal-close" onClick={() => setCompletionEntry(null)} aria-label="Cerrar">×</button></div><p className="modal-description">¿Cuánto tiempo dedicaste el {new Intl.DateTimeFormat("es", { day: "numeric", month: "long" }).format(new Date(`${completionEntry.dateKey}T12:00:00`))}?</p><form onSubmit={saveGoalCompletion}><label>Tiempo dedicado (minutos)<input autoFocus required type="number" min="1" max="1440" step="1" value={completionMinutes} onChange={(event) => setCompletionMinutes(event.target.value)} /></label><p className="completion-target">Tiempo objetivo: {formatMinutes(goals.find((goal) => goal.name === completionEntry.goalName)?.dailyMinutes ?? 30)}</p>{completionError && <p className="form-error" role="alert">{completionError}</p>}<div className="modal-actions">{!completionEntry.taskId && goals.find((goal) => goal.name === completionEntry.goalName)?.completedDates.includes(completionEntry.dateKey) && <button type="button" className="cancel-button" onClick={markGoalPending}>Marcar pendiente</button>}<button type="button" className="cancel-button" onClick={() => setCompletionEntry(null)}>Cancelar</button><button type="submit" className="primary-button">{completionEntry.taskId ? "Completar actividad" : "Guardar tiempo"}</button></div></form></section></div>}
+      {showGoalForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowGoalForm(false); }}><section className="activity-modal" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title"><div className="modal-heading"><div><span className="eyebrow">OBJETIVOS PERSONALES</span><h2 id="goal-modal-title">{editingGoalName ? "Editar objetivo" : "Añadir objetivo"}</h2></div><button type="button" className="modal-close" onClick={() => setShowGoalForm(false)} aria-label="Cerrar">×</button></div><p className="modal-description">Elige cuánto tiempo quieres dedicarle y cuántos días por semana.</p><form onSubmit={addGoal}><label>Nombre del objetivo<input autoFocus required maxLength={60} value={goalName} onChange={(event) => { setGoalName(event.target.value); setGoalFormError(""); }} placeholder="Ej. Aprender guitarra" /></label><div className="form-row"><label>Tiempo diario<select value={goalMinutes} onChange={(event) => setGoalMinutes(event.target.value)}><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="40">40 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option><option value="90">1 hora 30 min</option><option value="120">2 horas</option></select></label><label>Días por semana<select value={goalDays} onChange={(event) => setGoalDays(event.target.value)}>{[1,2,3,4,5,6,7].map((days) => <option key={days} value={days}>{days} {days === 1 ? "día" : "días"}</option>)}</select></label></div><fieldset className="goal-combinations"><legend>Se puede combinar con</legend><p>Solo se combinarán objetivos que autorices aquí.</p>{goals.filter((goal) => goal.name !== editingGoalName).length ? goals.filter((goal) => goal.name !== editingGoalName).map((goal) => <label className="goal-combination-option" key={goal.name}><input type="checkbox" checked={goalCompatibleNames.includes(goal.name)} onChange={(event) => setGoalCompatibleNames((current) => event.target.checked ? [...new Set([...current, goal.name])] : current.filter((name) => name !== goal.name))} /><span>{goal.name}</span><small>{formatMinutes(goal.dailyMinutes)}</small></label>) : <small className="goal-combinations-empty">Añade otro objetivo para configurar una combinación.</small>}</fieldset>{goalFormError && <p className="form-error" role="alert">{goalFormError}</p>}<div className="modal-actions"><button type="button" className="cancel-button" onClick={() => setShowGoalForm(false)}>Cancelar</button><button type="submit" className="primary-button">{editingGoalName ? "Guardar cambios" : "Guardar objetivo"}</button></div></form></section></div>}
+      {completionEntry && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCompletionEntry(null); }}><section className="activity-modal" role="dialog" aria-modal="true" aria-labelledby="completion-modal-title"><div className="modal-heading"><div><span className="eyebrow">REGISTRAR TIEMPO</span><h2 id="completion-modal-title">{completionEntry.taskId ? `Completar objetivo · ${completionEntry.goalName}` : completionEntry.goalName}</h2></div><button type="button" className="modal-close" onClick={() => setCompletionEntry(null)} aria-label="Cerrar">×</button></div><p className="modal-description">¿Cuánto tiempo dedicaste el {new Intl.DateTimeFormat("es", { day: "numeric", month: "long" }).format(new Date(`${completionEntry.dateKey}T12:00:00`))}?</p><form onSubmit={saveGoalCompletion}><label>Tiempo dedicado (minutos)<input autoFocus required type="number" min="1" max="1440" step="1" value={completionMinutes} onChange={(event) => setCompletionMinutes(event.target.value)} /></label><p className="completion-target">Tiempo objetivo: {formatMinutes(goals.find((goal) => goal.name === completionEntry.goalName)?.dailyMinutes ?? 30)}</p>{completionError && <p className="form-error" role="alert">{completionError}</p>}<div className="modal-actions">{canMarkCompletionPending && <button type="button" className="cancel-button" onClick={markGoalPending}>Marcar pendiente</button>}<button type="button" className="cancel-button" onClick={() => setCompletionEntry(null)}>Cancelar</button><button type="submit" className="primary-button">{completionEntry.taskId ? "Guardar objetivo" : "Guardar tiempo"}</button></div></form></section></div>}
       {installHelp && <div className="modal-backdrop install-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setInstallHelp(null); }}><section className="activity-modal install-modal" role="dialog" aria-modal="true" aria-labelledby="install-modal-title"><div className="modal-heading"><div><span className="eyebrow">MYTIME EN TU MÓVIL</span><h2 id="install-modal-title">{installHelp === "installed" ? "Ya tienes MyTime" : "Instalar MyTime"}</h2></div><button type="button" className="modal-close" onClick={() => setInstallHelp(null)} aria-label="Cerrar">×</button></div>{installHelp === "ios" ? <><p className="modal-description">Para añadir MyTime a tu pantalla de inicio:</p><ol className="install-steps"><li>Toca <strong>Compartir</strong> en Safari.</li><li>Elige <strong>Añadir a pantalla de inicio</strong>.</li><li>Confirma con <strong>Añadir</strong>.</li></ol></> : installHelp === "android" ? <><p className="modal-description">En el menú de tu navegador:</p><ol className="install-steps"><li>Abre el menú <strong>⋮</strong> del navegador.</li><li>Toca <strong>Instalar app</strong> o <strong>Añadir a pantalla principal</strong>.</li><li>Confirma para añadir MyTime al inicio.</li></ol></> : <p className="modal-description">Abre MyTime desde la pantalla de inicio de tu móvil.</p>}<div className="modal-actions"><button type="button" className="primary-button" autoFocus onClick={() => setInstallHelp(null)}>Entendido</button></div></section></div>}
       {showPlanner && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowPlanner(false); }}>
         <section className="activity-modal planner-modal" role="dialog" aria-modal="true" aria-labelledby="planner-title">
           <div className="modal-heading"><div><span className="eyebrow">PLANIFICACIÓN DIARIA</span><h2 id="planner-title">Proponer horarios</h2></div><button type="button" className="modal-close" onClick={() => setShowPlanner(false)} aria-label="Cerrar">×</button></div>
-          <p className="modal-description">Elige tu horario disponible. Revisarás cada propuesta antes de añadirla a la agenda.</p>
+          <p className="modal-description">Elige tu horario disponible. Revisarás cada propuesta antes de añadirla a la agenda. Los objetivos compatibles compartirán un bloque del tiempo más largo; podrás registrar el avance de cada uno por separado.</p>
           <div className="planner-window">
             <label>Disponible desde<input type="time" value={plannerStart} onChange={(event) => { setPlannerStart(event.target.value); setPlannerProposal(null); setPlannerUnscheduled([]); setPlannerRescheduleProposal(null); setPlannerError(""); }} /></label>
             <label>Hasta<input type="time" value={plannerEnd} onChange={(event) => { setPlannerEnd(event.target.value); setPlannerProposal(null); setPlannerUnscheduled([]); setPlannerRescheduleProposal(null); setPlannerError(""); }} /></label>
