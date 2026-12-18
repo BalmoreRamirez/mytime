@@ -303,3 +303,19 @@ body{font-size:15px}
 .week-day b.week-selected{background:#466947;color:#fff;font-weight:700;outline:2px solid #466947;outline-offset:2px}
 [data-theme="dark"] .week-day.is-selected>span{color:#d4e8c9}
 [data-theme="dark"] .week-day b.week-selected{background:#c4dfb7;color:#253b27;outline-color:#a3c08e}
+.mytime-alert-popup{width:min(420px,calc(100vw - 28px))!important;padding:24px 22px!important;border:1px solid #e7ebe2!important;border-radius:14px!important;background:#fffefa!important;color:#222922!important;box-shadow:0 22px 60px #18241426!important;font-family:Arial,Helvetica,sans-serif!important}
+.mytime-alert-title{margin:0 0 8px!important;color:#222922!important;font:500 24px/1.25 Georgia,serif!important}
+.mytime-alert-message{color:#6f786b!important;font-size:13px!important;line-height:1.55!important}
+.mytime-alert-actions{gap:8px!important}
+.mytime-alert-confirm,.mytime-alert-cancel{min-height:40px!important;padding:0 15px!important;border-radius:7px!important;font:600 12px/1 Arial,sans-serif!important;transition:filter .15s ease,transform .15s ease}
+.mytime-alert-confirm{background:#a3423b!important;color:#fff!important}
+.mytime-alert-cancel{border:1px solid #e5e9df!important;background:#f6f8f1!important;color:#4e5e4c!important}
+.mytime-alert-confirm:hover,.mytime-alert-cancel:hover{filter:brightness(.96);transform:translateY(-1px)}
+.mytime-alert-confirm:focus-visible,.mytime-alert-cancel:focus-visible{outline:3px solid #9dbb89!important;outline-offset:2px}
+.mytime-alert-toast{width:min(360px,calc(100vw - 24px))!important;margin:10px!important;border:1px solid #e4eadf!important;border-radius:10px!important;background:#fffefa!important;color:#334330!important;box-shadow:0 12px 34px #18241420!important;font-family:Arial,Helvetica,sans-serif!important}
+.mytime-alert-toast-title{color:#334330!important;font-size:12px!important;font-weight:600!important}
+[data-theme="dark"] .mytime-alert-popup,[data-theme="dark"] .mytime-alert-toast{border-color:#384239!important;background:#202721!important;color:#e8ece5!important}
+[data-theme="dark"] .mytime-alert-title,[data-theme="dark"] .mytime-alert-toast-title{color:#edf1e9!important}
+[data-theme="dark"] .mytime-alert-message{color:#aab4a7!important}
+[data-theme="dark"] .mytime-alert-cancel{border-color:#465247!important;background:#29352b!important;color:#d7eacb!important}
+@media(max-width:480px){.mytime-alert-popup{padding:22px 18px!important}.mytime-alert-actions{width:100%;display:grid!important;grid-template-columns:1fr}.mytime-alert-confirm,.mytime-alert-cancel{width:100%!important}}
