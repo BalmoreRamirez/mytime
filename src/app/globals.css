@@ -201,7 +201,7 @@
 [data-theme="dark"] .task-card:hover{border-color:#61705e}
 [data-theme="dark"] .day-summary,[data-theme="dark"] .task-card,[data-theme="dark"] .week-card,[data-theme="dark"] .goals-card,[data-theme="dark"] .objective-card,[data-theme="dark"] .monthly-time-chart{border-color:#384239}
 [data-theme="dark"] .focus-card,[data-theme="dark"] .rest-note,[data-theme="dark"] .auth-success,[data-theme="dark"] .selected,[data-theme="dark"] .selected-date-goals{background:#302f25;color:#e2d9aa}
-[data-theme="dark"] .task-copy p,[data-theme="dark"] .goal-info>span,[data-theme="dark"] .muted,[data-theme="dark"] .subheading,[data-theme="dark"] .breadcrumb,[data-theme="dark"] .time-label,[data-theme="dark"] .time-label small,[data-theme="dark"] .eyebrow,[data-theme="dark"] .side-label,[data-theme="dark"] .sidebar-bottom>p,[data-theme="dark"] .sidebar-bottom>span,[data-theme="dark"] .goal-top small,[data-theme="dark"] .week-day>span,[data-theme="dark"] .week-day b,[data-theme="dark"] .week-foot span,[data-theme="dark"] .monthly-chart-label span,[data-theme="dark"] .auth-description,[data-theme="dark"] .auth-note,[data-theme="dark"] .firebase-setup-list,[data-theme="dark"] .page-footer{color:#aab4a7}
+[data-theme="dark"] .task-copy p,[data-theme="dark"] .goal-info>span,[data-theme="dark"] .muted,[data-theme="dark"] .subheading,[data-theme="dark"] .breadcrumb,[data-theme="dark"] .time-label,[data-theme="dark"] .time-label small,[data-theme="dark"] .eyebrow,[data-theme="dark"] .side-label,[data-theme="dark"] .sidebar-bottom>p,[data-theme="dark"] .sidebar-bottom>span,[data-theme="dark"] .goal-top small,[data-theme="dark"] .week-day>span,[data-theme="dark"] .week-day b,[data-theme="dark"] .week-foot span,[data-theme="dark"] .monthly-chart-label span,[data-theme="dark"] .auth-description,[data-theme="dark"] .auth-note,[data-theme="dark"] .firebase-setup-list,[data-theme="dark"] .page-footer{color:#c4cdc0}
 [data-theme="dark"] .progress-track,[data-theme="dark"] .mini-track,[data-theme="dark"] .rail-line,[data-theme="dark"] .monthly-chart-track{background:#39443a}
 [data-theme="dark"] .date-controls button,[data-theme="dark"] .year-toolbar button,[data-theme="dark"] .month-toolbar button,[data-theme="dark"] .planner-reschedule-item input,[data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background:#1a211b;color:#e8ece5;border-color:#465247}
 [data-theme="dark"] .check-button,[data-theme="dark"] .goal-check{background:#202721;border-color:#819b75}
@@ -211,6 +211,10 @@
 [data-theme="dark"] .account-menu-panel button:hover,[data-theme="dark"] .account-menu-panel button:focus-visible{background:#382d2a}
 [data-theme="dark"] .week-day b.week-today{outline-color:#a3c08e;color:#d4e8c9}
 [data-theme="dark"] .planner-reschedule-item small{color:#a8d39b}
+[data-theme="dark"] .brand small,[data-theme="dark"] .nav-link kbd,[data-theme="dark"] .breadcrumb span,[data-theme="dark"] .summary-count small,[data-theme="dark"] .summary-count strong span,[data-theme="dark"] .progress-caption,[data-theme="dark"] .progress-caption strong,[data-theme="dark"] .all-goals,[data-theme="dark"] .week-foot a,[data-theme="dark"] .profile small,[data-theme="dark"] .page-footer .sync-status{color:#c4cdc0}
+[data-theme="dark"] .focus-card .eyebrow,[data-theme="dark"] .focus-card p,[data-theme="dark"] .rest-note strong,[data-theme="dark"] .rest-note small{color:#e1ddb8}
+[data-theme="dark"] .page-footer .sync-status{color:#c4e0b7}
+[data-theme="dark"] .page-footer .sync-error{color:#ffaaa1}
 .theme-toggle{height:34px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;border:1px solid #e3e9df;border-radius:8px;background:#f5f8f1;color:#4e7048;font:600 11px Arial,Helvetica,sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .theme-toggle:hover{background:#e9f0e5;border-color:#cddbc5}
 .theme-toggle:focus-visible{outline:2px solid #6a835e;outline-offset:2px}
@@ -316,6 +320,6 @@ body{font-size:15px}
 .mytime-alert-toast-title{color:#334330!important;font-size:12px!important;font-weight:600!important}
 [data-theme="dark"] .mytime-alert-popup,[data-theme="dark"] .mytime-alert-toast{border-color:#384239!important;background:#202721!important;color:#e8ece5!important}
 [data-theme="dark"] .mytime-alert-title,[data-theme="dark"] .mytime-alert-toast-title{color:#edf1e9!important}
-[data-theme="dark"] .mytime-alert-message{color:#aab4a7!important}
+[data-theme="dark"] .mytime-alert-message{color:#c4cdc0!important}
 [data-theme="dark"] .mytime-alert-cancel{border-color:#465247!important;background:#29352b!important;color:#d7eacb!important}
 @media(max-width:480px){.mytime-alert-popup{padding:22px 18px!important}.mytime-alert-actions{width:100%;display:grid!important;grid-template-columns:1fr}.mytime-alert-confirm,.mytime-alert-cancel{width:100%!important}}
