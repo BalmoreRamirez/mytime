@@ -63,7 +63,7 @@ Ejemplo aceptable: escuchar una charla mientras se hace ejercicio, si la persona
 
 Ejemplos que no deben proponerse: leer mientras se duerme o realizar ambas actividades a la vez cuando sean incompatibles.
 
-No se ha definido si la combinación es siempre simétrica (A con B implica B con A), cómo computa el tiempo de cada objetivo en una combinación, ni si hay actividades excluidas por defecto. La especificación final debe resolverlo antes de implementar el planificador.
+La autorización es simétrica: A y B solo se combinan cuando ambos objetivos se permiten mutuamente. Una combinación ocupa un solo bloque cuya duración es la mayor duración diaria de sus objetivos. Al terminar, cada objetivo se marca y registra por separado; los minutos reales se guardan por objetivo. Las estadísticas de tiempo total cuentan una vez el tiempo compartido para evitar duplicarlo.
 
 ### RF-07 — Resolver falta de tiempo
 
@@ -87,7 +87,7 @@ Al crear una actividad de agenda, la persona puede asociarla opcionalmente con u
 - CA-04: La propuesta automática no ocupa tiempo fuera de la disponibilidad definida y deja visibles las actividades que no pudo ubicar.
 - CA-05: Ante falta de tiempo, la app solicita una decisión entre dejar sin horario, combinar con una actividad compatible o mover a otra fecha.
 - CA-06: El planificador no propone combinaciones no permitidas por la configuración de la persona.
-- CA-07: Una combinación confirmada se representa en un intervalo compartido y el cumplimiento de cada objetivo se puede marcar por separado. La semántica de duración compartida requiere acuerdo antes de cerrar este criterio.
+- CA-07: Una combinación confirmada se representa en un intervalo compartido con la duración del objetivo más largo; el cumplimiento y los minutos reales de cada objetivo se registran por separado y el total general no duplica el tiempo compartido.
 - CA-08: Una actividad puede vincularse a un objetivo; al completarla se registra el tiempo dedicado en la actividad y se refleja el cumplimiento y tiempo acumulado en el objetivo para esa fecha, conservándose en Firestore.
 - CA-09: Una actividad vinculada puede desvincularse desde la agenda; la asociación deja de aplicar a futuros cambios y se conserva la actividad con el progreso previamente registrado.
 - CA-10: Una persona puede crear cuenta, iniciar sesión, restablecer su contraseña y cerrar sesión con Firebase Authentication.
@@ -106,7 +106,7 @@ Al crear una actividad de agenda, la persona puede asociarla opcionalmente con u
 
 1. ¿En qué horarios suele estar disponible cada día y cómo se indican pausas o compromisos fijos?
 2. ¿La frecuencia semanal requiere elegir días específicos (por ejemplo, lunes, miércoles y viernes) o basta con “4 días cualesquiera”?
-3. ¿Al combinar dos actividades se descuenta el mismo intervalo de ambas duraciones objetivo?
+3. La combinación usa un bloque compartido del tiempo más largo y registra por separado el avance y los minutos reales de cada objetivo.
 4. ¿Qué debe ocurrir si una actividad queda pendiente al terminar el día: conservarla, reprogramarla automáticamente o preguntar?
 5. ¿Se necesita registrar tiempo real además de marcar completada/pendiente?
 6. ¿Qué estrategia de respaldo y recuperación se necesita para la información guardada en Firestore?
